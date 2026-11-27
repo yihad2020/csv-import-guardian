@@ -4,6 +4,28 @@ A browser-based CSV preflight tool for catching common import problems before da
 
 The project is intentionally small and practical: upload a CSV, get a structural/data-quality report, inspect inferred column types, preview the rows, and optionally download a normalized copy.
 
+[![CI](https://github.com/yihad2020/csv-import-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/yihad2020/csv-import-guardian/actions/workflows/ci.yml)
+
+## Try the workflow
+
+1. Start the application using the setup instructions below.
+2. Select **Try sample file** or upload a CSV.
+3. Review the readiness score, reported issues, column types and row preview.
+4. Download the normalized copy if appropriate.
+
+[Sample dataset](public/examples/customer-import.csv) · [Validation engine](src/core/analyzer.ts) · [CSV handling](src/core/csv.ts)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[CSV file] --> B[Browser parser]
+  B --> C[Validation and type inference]
+  C --> D[Analysis report]
+  D --> E[React dashboard]
+  D --> F[Normalized export]
+```
+
 ## Problem
 
 CSV imports fail in predictable ways:
@@ -77,6 +99,8 @@ The analysis engine is kept separate from the React UI so additional rule packs 
 ## Run locally
 
 ```bash
+git clone https://github.com/yihad2020/csv-import-guardian.git
+cd csv-import-guardian
 npm install
 npm run dev
 ```
@@ -99,3 +123,16 @@ This first version is deliberately client-side and bounded to a 15 MB demo file 
 - import approval history
 
 The core idea remains the same: validate first, write later.
+
+## Verification
+
+```bash
+npm run typecheck
+npm run build
+```
+
+The existing [CI workflow](.github/workflows/ci.yml) runs both checks on pushes to main and pull requests. The score and inferred types are heuristics, not a guarantee of compatibility with any particular downstream system. The demo does not validate business-specific required fields or protect against every spreadsheet-specific risk.
+
+## License and author
+
+See [LICENSE](LICENSE). Built by [Yihad Salek](https://github.com/yihad2020) · [Portfolio](https://yihadsalek.vercel.app/).
