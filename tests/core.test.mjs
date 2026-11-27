@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseCsvText, serializeCsv } from "../.test-build/core/csv.js";
+import { analyzeCsv } from "../.test-build/core/analyzer.js";
+import { checkRules, planCleanup, formulaRisk } from "../.test-build/core/rules.js";
+const analyze = rawRows => analyzeCsv({fileName:"test.csv",fileSize:10,delimiter:",",rawRows});
+test("quoted multiline fields and escaped quotes",()=>assert.deepEqual(parseCsvText('id,note\r\n1,"a\n""b"""').rows,[["id","note"],["1",'a\n"b"']]));
+test("rejects unclosed quotes",()=>assert.throws(()=>parseCsvText('a,b\n1,"oops')));
+test("preserves empty multi-column records",()=>assert.equal(parseCsvText("a,b\n,\n1,2").rows.length,3));
+test("semicolon serialization round trips",()=>assert.deepEqual(parseCsvText(serializeCsv([["id","note"],["1","a;b"]],";")).rows,[["id","note"],["1","a;b"]]));
+test("cleanup does not truncate malformed rows",()=>assert.deepEqual(planCleanup(analyze([["a"],[" x ","extra"]]),{trim:true,deduplicate:true}).rows,[["x","extra"]]));
+test("required and unique rules",()=>assert.equal(checkRules(analyze([["id"],["1"],["1"],[""]]),[{column:"id",required:true,unique:true,type:"number"}]).length,2));
+test("cleanup respects options",()=>{const a=analyze([["id"],[" x "],["x"]]);assert.equal(planCleanup(a,{trim:true,deduplicate:true}).removed,1);assert.equal(planCleanup(a,{trim:false,deduplicate:true}).removed,0);});
+test("formula risk excludes ordinary negative numbers",()=>assert.equal(formulaRisk([["=1+1","-42","@SUM(A1)"]]),2));

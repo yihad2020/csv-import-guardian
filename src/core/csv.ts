@@ -5,9 +5,13 @@ export const MAX_FILE_SIZE = 15 * 1024 * 1024;
 
 function detectDelimiter(text: string) {
   const candidates = [",", ";", "\t", "|"];
-  const firstLogicalLine = text
-    .split(/\r?\n/)
-    .find((line) => line.trim()) ?? "";
+  let firstLogicalLine = "";
+  let inside = false;
+  for (const character of text.trimStart()) {
+    if (character === '"') inside = !inside;
+    if (!inside && (character === "\n" || character === "\r")) break;
+    firstLogicalLine += character;
+  }
 
   let winner = ",";
   let winnerCount = -1;
@@ -36,6 +40,7 @@ function detectDelimiter(text: string) {
 }
 
 export function parseCsvText(text: string) {
+  text = text.replace(/^\uFEFF/, '');
   const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
@@ -71,7 +76,7 @@ export function parseCsvText(text: string) {
       row.push(field);
       field = "";
 
-      if (row.some((value) => value.trim() !== "")) {
+      if (row.length > 1 || row.some((value) => value.trim() !== "")) {
         rows.push(row);
       }
 
@@ -82,26 +87,27 @@ export function parseCsvText(text: string) {
     field += character;
   }
 
+  if (quoted) throw new Error("Unclosed quoted field in CSV.");
   row.push(field);
 
-  if (row.some((value) => value.trim() !== "")) {
+  if (row.length > 1 || row.some((value) => value.trim() !== "")) {
     rows.push(row);
   }
 
   return { delimiter, rows };
 }
 
-function escapeCsvCell(value: string) {
-  if (/[",\r\n]/.test(value)) {
+function escapeCsvCell(value: string, delimiter: string) {
+  if (value.includes(delimiter) || /["\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
 
   return value;
 }
 
-function serializeCsv(rows: string[][], delimiter = ",") {
+export function serializeCsv(rows: string[][], delimiter = ",") {
   return rows
-    .map((row) => row.map(escapeCsvCell).join(delimiter))
+    .map((row) => row.map(cell => escapeCsvCell(cell, delimiter)).join(delimiter))
     .join("\r\n");
 }
 
@@ -125,33 +131,12 @@ export async function parseCsvFile(file: File): Promise<CsvAnalysis> {
   });
 }
 
-export function downloadNormalizedCsv(analysis: CsvAnalysis) {
-  const seen = new Set<string>();
-  const cleanedRows = analysis.normalizedRows
-    .map((row) => row.map((cell) => cell.trim()))
-    .filter((row) => {
-      const key = JSON.stringify(row);
 
-      if (seen.has(key)) {
-        return false;
-      }
-
-      seen.add(key);
-      return true;
-    });
-
-  const csv = serializeCsv([
-    analysis.headers.map((header) => header.trim()),
-    ...cleanedRows,
-  ]);
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+export function downloadFile(content: string, filename: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement("a");
-  const baseName = analysis.fileName.replace(/\.csv$/i, "");
-
   anchor.href = url;
-  anchor.download = `${baseName}-normalized.csv`;
+  anchor.download = filename;
   anchor.click();
-
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

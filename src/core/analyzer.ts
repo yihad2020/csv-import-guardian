@@ -80,7 +80,7 @@ function inferType(values: string[]): InferredType {
   return "string";
 }
 
-function matchesType(value: string, type: InferredType) {
+export function matchesType(value: string, type: InferredType) {
   if (!clean(value)) {
     return true;
   }
@@ -278,7 +278,7 @@ export function analyzeCsv(params: {
     Array.from({ length: columnCount }, (_, index) => row[index] ?? ""),
   );
 
-  const rowKeys = normalizedRows.map((row) => JSON.stringify(row.map(clean)));
+  const rowKeys = bodyRows.map((row) => JSON.stringify(row.map(clean)));
   const uniqueRowKeys = new Set<string>();
   let duplicateRows = 0;
 
@@ -292,6 +292,7 @@ export function analyzeCsv(params: {
   });
 
   const duplicateHeaders = findDuplicateHeaders(headerRow);
+  if (headerRow.some(header => !header.trim())) duplicateHeaders.push('(blank header)');
   const columns = buildColumnAnalysis(headers, normalizedRows);
   const emptyCells = columns.reduce((sum, column) => sum + column.empty, 0);
   const whitespaceCells = columns.reduce(
